@@ -18,11 +18,18 @@ import plotly.graph_objects as go
 from geopy.geocoders import Nominatim
 # libraries used to parse the pdf files
 from pyresparser import ResumeParser
-from pdfminer3.layout import LAParams, LTTextBox
-from pdfminer3.pdfpage import PDFPage
-from pdfminer3.pdfinterp import PDFResourceManager
-from pdfminer3.pdfinterp import PDFPageInterpreter
-from pdfminer3.converter import TextConverter
+try:
+    from pdfminer.layout import LAParams, LTTextBox
+    from pdfminer.pdfpage import PDFPage
+    from pdfminer.pdfinterp import PDFResourceManager
+    from pdfminer.pdfinterp import PDFPageInterpreter
+    from pdfminer.converter import TextConverter
+except ImportError:
+    from pdfminer3.layout import LAParams, LTTextBox
+    from pdfminer3.pdfpage import PDFPage
+    from pdfminer3.pdfinterp import PDFResourceManager
+    from pdfminer3.pdfinterp import PDFPageInterpreter
+    from pdfminer3.converter import TextConverter
 from streamlit_tags import st_tags
 from PIL import Image
 # pre stored data for prediction purposes
@@ -49,17 +56,19 @@ def pdf_reader(file):
     fake_file_handle = io.StringIO()
     converter = TextConverter(resource_manager, fake_file_handle, laparams=LAParams())
     page_interpreter = PDFPageInterpreter(resource_manager, converter)
-    with open(file, 'rb') as fh:
-        for page in PDFPage.get_pages(fh,
-                                      caching=True,
-                                      check_extractable=True):
-            page_interpreter.process_page(page)
-            print(page)
-        text = fake_file_handle.getvalue()
+    is_path = isinstance(file, (str, os.PathLike))
+    fh = open(file, 'rb') if is_path else file
+    if not is_path and hasattr(fh, 'seek'):
+        fh.seek(0)
+    for page in PDFPage.get_pages(fh, caching=True, check_extractable=True):
+        page_interpreter.process_page(page)
+    text = fake_file_handle.getvalue()
 
     ## close open handles
     converter.close()
     fake_file_handle.close()
+    if is_path:
+        fh.close()
     return text
 
 
@@ -91,9 +100,54 @@ def course_recommender(course_list):
 ###### Database Stuffs ######
 
 
-# sql connector
-connection = pymysql.connect(host='localhost',user='root',password='root@MySQL4admin',db='cv')
-cursor = connection.cursor()
+# sql connector with SQLite fallback
+import sqlite3, re
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+use_sqlite = False
+try:
+    connection = pymysql.connect(host='localhost', user='root', password='root@MySQL4admin')
+    cursor = connection.cursor()
+except Exception as e:
+    use_sqlite = True
+    print(f"MySQL connection not available ({e}). Using local SQLite database (cv.db).")
+
+    class SQLiteCursor:
+        def __init__(self, conn):
+            self.conn = conn
+            self.cur = conn.cursor()
+
+        def execute(self, sql, params=()):
+            sql_mod = sql.replace('%s', '?')
+            sql_mod = sql_mod.replace('INT NOT NULL AUTO_INCREMENT', 'INTEGER PRIMARY KEY AUTOINCREMENT')
+            sql_mod = sql_mod.replace('BLOB NOT NULL', 'TEXT NOT NULL')
+            sql_mod = sql_mod.replace('convert(', '').replace(' using utf8)', '')
+            sql_mod = sql_mod.replace('CREATE DATABASE IF NOT EXISTS CV;', '')
+            sql_mod = re.sub(r',\s*PRIMARY KEY\s*\([^\)]+\)', '', sql_mod, flags=re.IGNORECASE)
+            
+            if not sql_mod.strip():
+                return
+            return self.cur.execute(sql_mod, params)
+
+        def fetchall(self):
+            return self.cur.fetchall()
+
+    class SQLiteConnection:
+        def __init__(self, db_path=os.path.join(BASE_DIR, 'cv.db')):
+            self.conn = sqlite3.connect(db_path, check_same_thread=False)
+            self._cursor = SQLiteCursor(self.conn)
+
+        def cursor(self):
+            return self._cursor
+
+        def commit(self):
+            self.conn.commit()
+
+        def select_db(self, db_name):
+            pass
+
+    connection = SQLiteConnection()
+    cursor = connection.cursor()
 
 
 # inserting miscellaneous data, fetched results, prediction and recommendation into user_data table
@@ -121,7 +175,7 @@ def insertf_data(feed_name,feed_email,feed_score,comments,Timestamp):
 
 st.set_page_config(
    page_title="AI Resume Analyzer",
-   page_icon='./Logo/recommend.png',
+   page_icon=os.path.join(BASE_DIR, 'Logo', 'recommend.png'),
 )
 
 
@@ -131,12 +185,12 @@ st.set_page_config(
 def run():
     
     # (Logo, Heading, Sidebar etc)
-    img = Image.open('./Logo/RESUM.png')
+    img = Image.open(os.path.join(BASE_DIR, 'Logo', 'RESUM.png'))
     st.image(img)
     st.sidebar.markdown("# Choose Something...")
     activities = ["User", "Feedback", "About", "Admin"]
     choice = st.sidebar.selectbox("Choose among the given options:", activities)
-    link = '<b>Built with 🤍 by <a href="https://dnoobnerd.netlify.app/" style="text-decoration: none; color: #021659;">Deepak Padhi</a></b>' 
+    link = '<b>Built with 🤍 by <a href="#" style="text-decoration: none; color: #021659;">Sharath</a></b>' 
     st.sidebar.markdown(link, unsafe_allow_html=True)
     st.sidebar.markdown('''
         <!-- site visitors -->
@@ -156,9 +210,9 @@ def run():
     ###### Creating Database and Table ######
 
 
-    # Create the DB
     db_sql = """CREATE DATABASE IF NOT EXISTS CV;"""
     cursor.execute(db_sql)
+    connection.select_db('CV')
 
 
     # Create table user_data and user_feedback
@@ -221,17 +275,21 @@ def run():
         ip_add = socket.gethostbyname(host_name)
         dev_user = os.getlogin()
         os_name_ver = platform.system() + " " + platform.release()
-        g = geocoder.ip('me')
-        latlong = g.latlng
-        geolocator = Nominatim(user_agent="http")
-        location = geolocator.reverse(latlong, language='en')
-        address = location.raw['address']
-        cityy = address.get('city', '')
-        statee = address.get('state', '')
-        countryy = address.get('country', '')  
-        city = cityy
-        state = statee
-        country = countryy
+        city, state, country = '', '', ''
+        latlong = None
+        try:
+            g = geocoder.ip('me')
+            latlong = g.latlng
+            if latlong:
+                geolocator = Nominatim(user_agent="http")
+                location = geolocator.reverse(latlong, language='en')
+                if location and 'address' in location.raw:
+                    address = location.raw['address']
+                    city = address.get('city', address.get('town', address.get('village', '')))
+                    state = address.get('state', '')
+                    country = address.get('country', '')
+        except Exception as e:
+            print(f"Error fetching location details: {e}")
 
 
         # Upload Resume
@@ -244,18 +302,27 @@ def run():
                 time.sleep(4)
         
             ### saving the uploaded resume to folder
-            save_image_path = './Uploaded_Resumes/'+pdf_file.name
+            uploaded_folder = os.path.join(BASE_DIR, 'Uploaded_Resumes')
+            os.makedirs(uploaded_folder, exist_ok=True)
+            save_image_path = os.path.join(uploaded_folder, pdf_file.name)
             pdf_name = pdf_file.name
-            with open(save_image_path, "wb") as f:
-                f.write(pdf_file.getbuffer())
-            show_pdf(save_image_path)
+            try:
+                with open(save_image_path, "wb") as f:
+                    f.write(pdf_file.getbuffer())
+                show_pdf(save_image_path)
+            except OSError as e:
+                st.warning(f"Could not save file to disk ({e}). Processing resume in memory.")
+                base64_pdf = base64.b64encode(pdf_file.getbuffer()).decode('utf-8')
+                pdf_display = f'<iframe src="data:application/pdf;base64,{base64_pdf}" width="700" height="1000" type="application/pdf"></iframe>'
+                st.markdown(pdf_display, unsafe_allow_html=True)
 
             ### parsing and extracting whole resume 
-            resume_data = ResumeParser(save_image_path).get_extracted_data()
+            resume_target = save_image_path if os.path.exists(save_image_path) else pdf_file
+            resume_data = ResumeParser(resume_target).get_extracted_data()
             if resume_data:
                 
                 ## Get the whole resume data into resume_text
-                resume_text = pdf_reader(save_image_path)
+                resume_text = pdf_reader(resume_target)
 
                 ## Showing Analyzed data from (resume_data)
                 st.header("**Resume Analysis 🤘**")
@@ -604,7 +671,7 @@ def run():
 
         # query to fetch data from user feedback table
         query = 'select * from user_feedback'        
-        plotfeed_data = pd.read_sql(query, connection)                        
+        plotfeed_data = pd.read_sql(query, connection.conn if use_sqlite else connection)                        
 
 
         # fetching feed_score from the query and getting the unique values and total value count 
@@ -652,8 +719,7 @@ def run():
 
         <p align="justify">
             Built with 🤍 by 
-            <a href="https://dnoobnerd.netlify.app/" style="text-decoration: none; color: grey;">Deepak Padhi</a> through 
-            <a href="https://www.linkedin.com/in/mrbriit/" style="text-decoration: none; color: grey;">Dr Bright --(Data Scientist)</a>
+            <a href="#" style="text-decoration: none; color: grey;">Sharath</a>
         </p>
 
         ''',unsafe_allow_html=True)  
@@ -679,7 +745,7 @@ def run():
                 
                 ### Total Users Count with a Welcome Message
                 values = plot_data.Idt.count()
-                st.success("Welcome Deepak ! Total %d " % values + " User's Have Used Our Tool : )")                
+                st.success("Welcome Sharath ! Total %d " % values + " User's Have Used Our Tool : )")                
                 
                 ### Fetch user data from user_data(table) and convert it into dataframe
                 cursor.execute('''SELECT ID, sec_token, ip_add, act_name, act_mail, act_mob, convert(Predicted_Field using utf8), Timestamp, Name, Email_ID, resume_score, Page_no, pdf_name, convert(User_level using utf8), convert(Actual_skills using utf8), convert(Recommended_skills using utf8), convert(Recommended_courses using utf8), city, state, country, latlong, os_name_ver, host_name, dev_user from user_data''')
@@ -707,7 +773,7 @@ def run():
 
                 ### query to fetch data from user_feedback(table)
                 query = 'select * from user_feedback'
-                plotfeed_data = pd.read_sql(query, connection)                        
+                plotfeed_data = pd.read_sql(query, connection.conn if use_sqlite else connection)                        
 
                 ### Analyzing All the Data's in pie charts
 

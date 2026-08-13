@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+venvapp/
+ENV/
+
+# Databases & local files
+*.db
+*.sqlite3
+App/cv.db
+cv.db
+test_cv.db
+
+# Office lock files
+~$*.docx
+~$*.xlsx
+~$*.pptx
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+powershell.cmd

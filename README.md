@@ -27,8 +27,7 @@
   <p>
     <small align="justify">
       Built with 🤍 by 
-      <a href="https://dnoobnerd.netlify.app/">Deepak Padhi</a> through 
-      <a href="https://www.linkedin.com/in/mrbriit/">Dr Bright --(Data Scientist)</a>
+      <a href="#">Sharath</a>
      </small>
   </p>
   <small align="justify">🚀 A Project Submitted for the partial fulfilment of the degree B.sc CS at 
@@ -136,80 +135,135 @@ Using logical programs, it will recommend
 - Show overall ratings pie chart
 - Past user comments history 
 
-## Requirements 😅
-### Have these things installed to make your process smooth 
-1) Python (3.9.12) https://www.python.org/downloads/release/python-3912/
-2) MySQL https://www.mysql.com/downloads/
-3) Visual Studio Code **(Prefered Code Editor)** https://code.visualstudio.com/Download
-4) Visual Studio build tools for C++ https://aka.ms/vs/17/release/vs_BuildTools.exe
+## Requirements & Prerequisites 😅
+
+### Supported Operating Systems
+- **Windows** (10 / 11)
+- **macOS** (Intel & Apple Silicon M1/M2/M3)
+- **Linux** (Ubuntu, Debian, Fedora, Arch, etc.)
+
+### Prerequisites
+1. **Python 3.9+** (Python 3.9, 3.10, 3.11, 3.12, or 3.14 tested): [Download Python](https://www.python.org/downloads/)
+2. **Git**: [Download Git](https://git-scm.com/downloads)
+3. **Database**:
+   - **SQLite** (Default - Built into Python, 0 configuration required!)
+   - **MySQL** (Optional - [Download MySQL](https://www.mysql.com/downloads/) if you prefer to use MySQL)
+
+---
 
 ## Setup & Installation 👀
 
-To run this project, perform the following tasks 😨
+### Option A: Automatic Setup (Recommended for All Operating Systems)
 
-Download the code file manually or via git
+Run the automated setup script from your terminal:
+```bash
+python run_setup.py
+```
+This script automatically handles:
+- Virtual environment detection/creation
+- Dependency upgrades (`pip`, `setuptools`, `wheel`)
+- Installing packages from `App/requirements.txt`
+- Downloading the spaCy `en_core_web_sm` English NLP model
+- Replacing `pyresparser/resume_parser.py` in site-packages
+- Setting up database connection preferences
+
+---
+
+### Option B: Manual Setup (Step-by-Step for Windows, macOS & Linux)
+
+#### 1. Clone the repository
 ```bash
 git clone https://github.com/deepakpadhi986/AI-Resume-Analyzer.git
+cd AI-Resume-Analyzer
 ```
 
-Create a virtual environment and activate it **(recommended)**
+#### 2. Create and Activate a Virtual Environment
 
-Open your command prompt and change your project directory to ```AI-Resume-Analyzer``` and run the following command 
+- **Windows (PowerShell / Command Prompt)**:
+  ```powershell
+  python -m venv venvapp
+  .\venvapp\Scripts\activate
+  ```
+
+- **macOS / Linux (Terminal)**:
+  ```bash
+  python3 -m venv venvapp
+  source venvapp/bin/activate
+  ```
+
+#### 3. Install Python Dependencies
 ```bash
-python -m venv venvapp
-
-cd venvapp/Scripts
-
-activate
-
+pip install --upgrade pip setuptools wheel
+pip install -r App/requirements.txt
 ```
 
-Downloading packages from ```requirements.txt``` inside ``App`` folder
+#### 4. Download spaCy English NLP Model
 ```bash
-cd../..
-
-cd App
-
-pip install -r requirements.txt
-
 python -m spacy download en_core_web_sm
-
 ```
 
-After installation is finished create a Database ```cv```
+#### 5. Patch `pyresparser` in Site-Packages
+Replace `resume_parser.py` inside your site-packages `pyresparser` folder with the updated `resume_parser.py` provided in the repository `pyresparser/` directory:
 
-And change user credentials inside ```App.py```
-https://github.com/deepakpadhi986/AI-Resume-Analyzer/blob/17e1cdb207fef62557dc394f4158bda515e541fd/App/App.py#L95
+- **Windows**:
+  ```powershell
+  Copy-Item -Path "pyresparser\resume_parser.py" -Destination ".\venvapp\Lib\site-packages\pyresparser\resume_parser.py" -Force
+  ```
 
-Go to ```venvapp\Lib\site-packages\pyresparser``` folder
+- **macOS / Linux**:
+  ```bash
+  cp pyresparser/resume_parser.py venvapp/lib/python*/site-packages/pyresparser/resume_parser.py
+  ```
 
-And replace the ```resume_parser.py``` with ```resume_parser.py``` 
+---
 
-which was provided by me inside ```pyresparser``` folder
+## Database Configuration 🗄️
 
-``Congratulations 🥳😱 your set-up 👆 and installation is finished 😵🤯``
+### 1. Default (SQLite - Zero Configuration)
+The application automatically detects if MySQL is available. If MySQL is not running, it automatically initializes and uses a local SQLite database (`cv.db`) in the `App` directory. **No setup required!**
 
-I hope that your ``venvapp`` is activated and working directory is inside ``App``
+### 2. Optional (MySQL Setup)
+If you prefer to use MySQL:
+1. Start your local MySQL Server on port `3306`.
+2. Create a database named `cv`:
+   ```sql
+   CREATE DATABASE cv;
+   ```
+3. Update connection credentials in `App/App.py`:
+   ```python
+   connection = pymysql.connect(host='localhost', user='root', password='YOUR_MYSQL_PASSWORD')
+   ```
 
-Run the ```App.py``` file using
+---
+
+## How to Run the Application 🚀
+
+### Running Locally (Desktop / Laptop)
+Make sure your virtual environment is activated, then run:
+
 ```bash
-streamlit run App.py
+# From the project root
+python -m streamlit run App/App.py
 
+# OR change directory to App first
+cd App
+streamlit run App.py
 ```
 
-## Known Error 🤪
-If ``GeocoderUnavailable`` error comes up then just check your internet connection and network speed
+Open your browser at **`http://localhost:8501`** (or the local URL printed in your terminal).
 
-## Issue While Installation and Set-up 🤧
-Check-out installation [Video](https://youtu.be/WFruijLC1Nc)
+### Accessing on Mobile Devices & Tablets
+To view and test the application from mobile phones or tablets connected to the same Wi-Fi / local network:
+1. Note the **Network URL** output printed in the terminal (e.g., `http://192.168.x.x:8501`).
+2. Open that URL in any browser on your mobile device or tablet!
 
-Feel Free to <a href="mailto:dnoobnerd@gmail.com?subject=I%20have%20an%20issue%20while%20setup%2Finstalling%20of%20AI%20RESUME%20ANALYZER&body=Name%3A%20-%0D%0A%0D%0ADesignation%3A%20-%0D%0A%0D%0APlease%20describe%20your%20problem%20in%20brief%20with%20attached%20photos%20of%20error">Send mail</a>
+---
 
-## Usage
-- After the setup it will do stuff's automatically
-- You just need to upload a resume and see it's magic
-- Try first with my resume uploaded in ``Uploaded_Resumes`` folder
-- Admin userid is ``admin`` and password is ``admin@resume-analyzer``
+## Usage & Credentials 🔑
+- **User Mode**: Select **User** from sidebar, fill in your details, and upload your resume in PDF format.
+- **Admin Login**:
+  - **Username**: `admin`
+  - **Password**: `admin@resume-analyzer`
 
 <!-- Roadmap -->
 ## Roadmap 🛵
@@ -299,4 +353,4 @@ If you want the full report of project
 
 ![Screenshot](https://github.com/deepakpadhi986/AI-Resume-Analyzer/blob/main/screenshots/admin/7-pielocation.png?raw=true)
 
-### Built with 🤍 AI RESUME ANALYZER by <a href="https://dnoobnerd.netlify.app/">Deepak Padhi</a>
+### Built with 🤍 AI RESUME ANALYZER by Sharath
